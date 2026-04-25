@@ -1,0 +1,4 @@
+[
+  {"text": "患者左肱骨骨折急性期，行体外冲击波治疗，强度3.5bar，频率12Hz", "patient_id": "P001", "prescription_id": "RX001"},
+  {"text": "患者右膝关节僵硬，行超声波治疗，强度1.5W/cm²，时间10分钟", "patient_id": "P002", "prescription_id": "RX002"}
+]

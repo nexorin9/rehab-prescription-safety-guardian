@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>康复处方安全卫士 - 报告查看器</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #f5f7fa;
+            min-height: 100vh;
+            color: #333;
+        }
+
+        /* 上传区域 */
+        .upload-area {
+            background: white;
+            border: 3px dashed #d1d5db;
+            border-radius: 12px;
+            padding: 60px 40px;
+            text-align: center;
+            margin: 40px auto;
+            max-width: 600px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .upload-area:hover, .upload-area.dragover {
+            border-color: #667eea;
+            background: #f9fafb;
+        }
+        .upload-area .icon { font-size: 64px; margin-bottom: 20px; }
+        .upload-area h2 { color: #374151; margin-bottom: 10px; }
+        .upload-area p { color: #6b7280; font-size: 14px; }
+        .upload-area input[type="file"] { display: none; }
+
+        /* 主容器 */
+        .container { display: none; max-width: 1200px; margin: 0 auto; padding: 20px; }
+        .container.active { display: block; }
+
+        /* 头部 */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        .header h1 { font-size: 28px; margin-bottom: 10px; }
+        .header .meta { opacity: 0.9; font-size: 14px; }
+
+        /* 摘要卡片 */
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        .summary-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+        .summary-card .value { font-size: 36px; font-weight: bold; color: #333; }
+        .summary-card .label { color: #666; font-size: 14px; margin-top: 5px; }
+        .summary-card.risk-extreme .value { color: #dc2626; }
+        .summary-card.risk-high .value { color: #ea580c; }
+        .summary-card.risk-medium .value { color: #ca8a04; }
+        .summary-card.risk-low .value { color: #16a34a; }
+
+        /* 风险图表 */
+        .risk-chart {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            margin-bottom: 20px;
+        }
+        .risk-chart h3 { margin-bottom: 15px; color: #333; }
+        .bar-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 20px;
+            height: 150px;
+            padding: 10px 0;
+        }
+        .bar-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+        }
+        .bar {
+            width: 60px;
+            border-radius: 4px 4px 0 0;
+            transition: height 0.3s ease;
+        }
+        .bar-label { margin-top: 8px; font-size: 12px; color: #666; }
+        .bar-value { font-size: 14px; font-weight: bold; margin-bottom: 5px; }
+
+        /* 结果列表 */
+        .results {
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+        .result-item { border-bottom: 1px solid #eee; }
+        .result-item:last-child { border-bottom: none; }
+
+        .result-header {
+            padding: 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: background 0.2s;
+        }
+        .result-header:hover { background: #f9fafb; }
+        .result-id { font-weight: 600; color: #333; }
+        .result-patient { color: #666; font-size: 14px; }
+
+        .risk-badge {
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            color: white;
+        }
+        .risk-badge.extreme { background: #dc2626; }
+        .risk-badge.high { background: #ea580c; }
+        .risk-badge.medium { background: #ca8a04; }
+        .risk-badge.low { background: #16a34a; }
+        .risk-badge.normal { background: #16a34a; }
+
+        /* 结果详情 */
+        .result-details { display: none; padding: 0 20px 20px; background: #f9fafb; }
+        .result-details.active { display: block; }
+
+        .detail-section { margin-bottom: 15px; }
+        .detail-section h4 {
+            color: #333;
+            font-size: 14px;
+            margin-bottom: 8px;
+            padding-bottom: 5px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+
+        /* 违规项 */
+        .violation-item {
+            background: white;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 10px;
+            border-left: 4px solid;
+        }
+        .violation-item.critical { border-left-color: #dc2626; }
+        .violation-item.high { border-left-color: #ea580c; }
+        .violation-item.medium { border-left-color: #ca8a04; }
+        .violation-item.low { border-left-color: #16a34a; }
+
+        .violation-header { display: flex; justify-content: space-between; margin-bottom: 5px; }
+        .violation-type { font-weight: 600; color: #333; }
+        .severity-tag {
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            color: white;
+        }
+        .severity-tag.critical { background: #dc2626; }
+        .severity-tag.high { background: #ea580c; }
+        .severity-tag.medium { background: #ca8a04; }
+        .severity-tag.low { background: #16a34a; }
+        .violation-message { color: #666; font-size: 14px; margin-bottom: 5px; }
+        .violation-detail { color: #999; font-size: 12px; }
+
+        /* 处置建议 */
+        .recommendation {
+            background: #fef3c7;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        .recommendation h5 { color: #92400e; margin-bottom: 5px; }
+        .recommendation p { color: #a16207; font-size: 14px; }
+
+        /* 处方技术列表 */
+        .technique-list {
+            background: white;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 10px;
+        }
+        .technique-item {
+            padding: 8px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .technique-item:last-child { border-bottom: none; }
+        .technique-name { font-weight: 600; color: #333; }
+        .technique-params { color: #666; font-size: 13px; margin-top: 4px; }
+        .technique-timing {
+            display: inline-block;
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            margin-top: 4px;
+        }
+        .technique-timing.acute { background: #fee2e2; color: #991b1b; }
+        .technique-timing.recovery { background: #fef3c7; color: #92400e; }
+        .technique-timing.maintenance { background: #dcfce7; color: #166534; }
+
+        /* 无违规样式 */
+        .no-violations {
+            text-align: center;
+            padding: 40px;
+            color: #16a34a;
+        }
+        .no-violations .icon { font-size: 48px; margin-bottom: 10px; }
+
+        /* 打印按钮 */
+        .print-btn {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+            transition: transform 0.2s;
+        }
+        .print-btn:hover { transform: scale(1.05); }
+
+        /* 打印样式 */
+        @media print {
+            .print-btn, .upload-area, .result-header { display: none; }
+            .result-details { display: block !important; }
+            .container { display: block !important; }
+        }
+
+        /* 加载状态 */
+        .loading { text-align: center; padding: 40px; color: #666; }
+    </style>
+</head>
+<body>
+    <!-- 上传区域 -->
+    <div class="upload-area" id="uploadArea">
+        <div class="icon">📁</div>
+        <h2>上传报告文件</h2>
+        <p>点击或拖拽 JSON 格式的报告文件到这里</p>
+        <p style="margin-top: 10px; font-size: 12px; color: #9ca3af;">支持 .json 格式的康复处方安全检查报告</p>
+        <input type="file" id="fileInput" accept=".json">
+    </div>
+
+    <!-- 主内容区域 -->
+    <div class="container" id="reportContainer">
+        <div class="header">
+            <h1>🛡️ 康复处方安全检查报告</h1>
+            <div class="meta" id="reportMeta">生成时间: --</div>
+        </div>
+
+        <div class="summary-cards" id="summaryCards">
+            <div class="summary-card">
+                <div class="value" id="totalCount">0</div>
+                <div class="label">检查处方数</div>
+            </div>
+            <div class="summary-card risk-extreme">
+                <div class="value" id="extremeCount">0</div>
+                <div class="label">极高风险处方</div>
+            </div>
+            <div class="summary-card risk-high">
+                <div class="value" id="highCount">0</div>
+                <div class="label">高风险处方</div>
+            </div>
+            <div class="summary-card risk-medium">
+                <div class="value" id="mediumCount">0</div>
+                <div class="label">中风险处方</div>
+            </div>
+            <div class="summary-card risk-low">
+                <div class="value" id="lowCount">0</div>
+                <div class="label">低风险处方</div>
+            </div>
+        </div>
+
+        <div class="risk-chart">
+            <h3>📊 风险等级分布</h3>
+            <div class="bar-chart" id="barChart">
+                <!-- 动态生成 -->
+            </div>
+        </div>
+
+        <div class="results" id="resultsList">
+            <!-- 动态生成 -->
+        </div>
+    </div>
+
+    <button class="print-btn" id="printBtn" onclick="window.print()">🖨️ 打印报告</button>
+
+    <script>
+        // DOM 元素
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const reportContainer = document.getElementById('reportContainer');
+        const printBtn = document.getElementById('printBtn');
+
+        // 拖拽上传
+        uploadArea.addEventListener('click', () => fileInput.click());
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file) handleFile(file);
+        });
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) handleFile(file);
+        });
+
+        // 处理文件
+        function handleFile(file) {
+            if (!file.name.endsWith('.json')) {
+                alert('请上传 JSON 格式的报告文件');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const reportData = JSON.parse(e.target.result);
+                    renderReport(reportData);
+                } catch (err) {
+                    alert('文件解析失败：' + err.message);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // 渲染报告
+        function renderReport(data) {
+            // 显示容器
+            reportContainer.classList.add('active');
+            printBtn.style.display = 'block';
+
+            // 元信息
+            document.getElementById('reportMeta').textContent =
+                '生成时间: ' + (data.generated_at || new Date().toLocaleString('zh-CN'));
+
+            // 汇总数据
+            const summary = data.summary || {};
+            const total = summary.total || 0;
+            document.getElementById('totalCount').textContent = total;
+            document.getElementById('extremeCount').textContent = summary.extreme_risk_count || 0;
+            document.getElementById('highCount').textContent = summary.high_risk_count || 0;
+            document.getElementById('mediumCount').textContent = summary.medium_risk_count || 0;
+            document.getElementById('lowCount').textContent = summary.low_risk_count || 0;
+
+            // 渲染柱状图
+            renderBarChart(summary);
+
+            // 渲染结果列表
+            renderResults(data.results || []);
+        }
+
+        // 渲染柱状图
+        function renderBarChart(summary) {
+            const barChart = document.getElementById('barChart');
+            const counts = [
+                { label: '极高', count: summary.extreme_risk_count || 0, color: '#dc2626' },
+                { label: '高', count: summary.high_risk_count || 0, color: '#ea580c' },
+                { label: '中', count: summary.medium_risk_count || 0, color: '#ca8a04' },
+                { label: '低', count: summary.low_risk_count || 0, color: '#16a34a' }
+            ];
+            const maxCount = Math.max(...counts.map(c => c.count), 1);
+
+            barChart.innerHTML = counts.map(c => `
+                <div class="bar-item">
+                    <div class="bar-value">${c.count}</div>
+                    <div class="bar" style="height: ${Math.max((c.count / maxCount * 120), c.count > 0 ? 5 : 0)}px; background: ${c.color};"></div>
+                    <div class="bar-label">${c.label}</div>
+                </div>
+            `).join('');
+        }
+
+        // 渲染结果列表
+        function renderResults(results) {
+            const resultsList = document.getElementById('resultsList');
+
+            if (results.length === 0) {
+                resultsList.innerHTML = `
+                    <div class="no-violations">
+                        <div class="icon">📋</div>
+                        <p>暂无检查结果</p>
+                    </div>
+                `;
+                return;
+            }
+
+            resultsList.innerHTML = results.map((result, index) => {
+                const riskLevel = result.risk_result?.risk_level?.toLowerCase() || 'normal';
+                const riskScore = result.risk_result?.total_score || 0;
+                const violations = result.violations || [];
+                const techniques = result.data?.techniques || [];
+
+                return `
+                    <div class="result-item">
+                        <div class="result-header" onclick="toggleDetails(this)">
+                            <div>
+                                <div class="result-id">处方 #${result.prescription_id || (index + 1)}</div>
+                                <div class="result-patient">患者: ${result.patient_id || result.data?.patient_id || '未知'} | 诊断: ${result.data?.diagnosis || '未知'}</div>
+                            </div>
+                            <div class="risk-badge ${riskLevel}">
+                                ${result.risk_result?.risk_level || '正常'} (${riskScore}分)
+                            </div>
+                        </div>
+                        <div class="result-details">
+                            ${renderTechniques(techniques)}
+                            ${renderViolations(violations)}
+                            ${result.risk_result?.recommendation ? renderRecommendation(result.risk_result.recommendation) : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 渲染技术列表
+        function renderTechniques(techniques) {
+            if (!techniques || techniques.length === 0) return '';
+
+            const timingLabels = { acute: '急性期', recovery: '恢复期', maintenance: '维持期' };
+
+            return `
+                <div class="detail-section">
+                    <h4>📋 处方技术</h4>
+                    <div class="technique-list">
+                        ${techniques.map(t => `
+                            <div class="technique-item">
+                                <div class="technique-name">${t.name}</div>
+                                <div class="technique-params">${
+                                    Object.entries(t.parameters || {})
+                                        .map(([k, v]) => `${k}: ${v}`)
+                                        .join(' | ')
+                                }</div>
+                                ${t.timing ? `<span class="technique-timing ${t.timing}">${timingLabels[t.timing] || t.timing}</span>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // 渲染违规列表
+        function renderViolations(violations) {
+            const typeLabels = {
+                forbidden_pair: '禁忌互斥',
+                cross_forbidden: '跨技术互斥',
+                timing_window: '时间窗口',
+                parameter_bound: '参数超界'
+            };
+
+            return `
+                <div class="detail-section">
+                    <h4>⚠️ 违规详情 (${violations.length}项)</h4>
+                    ${violations.length === 0 ? `
+                        <div class="no-violations">
+                            <div class="icon">✅</div>
+                            <p>未发现违规</p>
+                        </div>
+                    ` : violations.map(v => `
+                        <div class="violation-item ${v.severity}">
+                            <div class="violation-header">
+                                <span class="violation-type">
+                                    ${typeLabels[v.violation_type] || v.violation_type}: ${v.technique_name || v.technique || ''}
+                                </span>
+                                <span class="severity-tag ${v.severity}">${(v.severity || '').toUpperCase()}</span>
+                            </div>
+                            <div class="violation-message">${v.message || v.reason || ''}</div>
+                            <div class="violation-detail">
+                                证据: ${v.evidence || '-'} | 规则: ${v.violated_rule || '-'}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        // 渲染处置建议
+        function renderRecommendation(recommendation) {
+            return `
+                <div class="recommendation">
+                    <h5>💡 处置建议</h5>
+                    <p>${recommendation}</p>
+                </div>
+            `;
+        }
+
+        // 折叠展开
+        function toggleDetails(element) {
+            const details = element.nextElementSibling;
+            details.classList.toggle('active');
+        }
+    </script>
+</body>
+</html>

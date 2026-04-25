@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>康复处方知识库管理</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.10/js-yaml.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+        }
+
+        /* 头部导航 */
+        .header {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            padding: 20px 30px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .header h1 { font-size: 24px; margin-bottom: 5px; }
+        .header .subtitle { opacity: 0.9; font-size: 14px; }
+        .header-actions {
+            position: absolute;
+            right: 30px;
+            top: 50%;
+            transform: translateY(-50%);
+            display: flex;
+            gap: 10px;
+        }
+        .header-btn {
+            background: rgba(255,255,255,0.2);
+            border: 1px solid rgba(255,255,255,0.3);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .header-btn:hover {
+            background: rgba(255,255,255,0.3);
+        }
+
+        /* 标签页 */
+        .tabs {
+            display: flex;
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+            padding: 0 30px;
+            position: sticky;
+            top: 85px;
+            z-index: 99;
+        }
+        .tab {
+            padding: 15px 25px;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            color: #6b7280;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+        .tab:hover { color: #4f46e5; }
+        .tab.active {
+            color: #4f46e5;
+            border-bottom-color: #4f46e5;
+        }
+
+        /* 主容器 */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px;
+        }
+
+        /* 统计卡片 */
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+            text-align: center;
+        }
+        .stat-card .value { font-size: 32px; font-weight: bold; color: #4f46e5; }
+        .stat-card .label { color: #6b7280; font-size: 14px; margin-top: 5px; }
+
+        /* 加载区域 */
+        .load-section {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .load-section h3 { margin-bottom: 15px; color: #333; }
+        .file-input-wrapper {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .file-input {
+            display: none;
+        }
+        .file-label {
+            background: #4f46e5;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        .file-label:hover { background: #4338ca; }
+        .file-name { color: #6b7280; font-size: 14px; }
+        .load-hint {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #9ca3af;
+        }
+
+        /* 知识库内容区 */
+        .kb-content { display: none; }
+        .kb-content.active { display: block; }
+
+        /* 区块样式 */
+        .section-block {
+            background: white;
+            border-radius: 10px;
+            padding: 25px;
+            margin-bottom: 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        .section-block h3 {
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e5e7eb;
+            color: #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .section-block h3 .count {
+            background: #e0e7ff;
+            color: #4f46e5;
+            padding: 2px 10px;
+            border-radius: 12px;
+            font-size: 13px;
+        }
+
+        /* 表格样式 */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .data-table th {
+            background: #f9fafb;
+            padding: 12px 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #374151;
+            border-bottom: 2px solid #e5e7eb;
+            font-size: 13px;
+        }
+        .data-table td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f3f4f6;
+            font-size: 14px;
+        }
+        .data-table tr:hover { background: #f9fafb; }
+
+        /* 风险标签 */
+        .risk-tag {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .risk-tag.critical { background: #fef2f2; color: #dc2626; }
+        .risk-tag.high { background: #fff7ed; color: #ea580c; }
+        .risk-tag.medium { background: #fefce8; color: #ca8a04; }
+        .risk-tag.low { background: #eff6ff; color: #2563eb; }
+
+        /* 添加规则表单 */
+        .add-form {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .add-form h4 {
+            margin-bottom: 15px;
+            color: #374151;
+        }
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+        .form-group label {
+            font-size: 13px;
+            color: #6b7280;
+            margin-bottom: 5px;
+        }
+        .form-group input, .form-group select, .form-group textarea {
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus {
+            outline: none;
+            border-color: #4f46e5;
+        }
+        .form-group textarea { resize: vertical; min-height: 60px; }
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .btn {
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s;
+        }
+        .btn-primary {
+            background: #4f46e5;
+            color: white;
+        }
+        .btn-primary:hover { background: #4338ca; }
+        .btn-secondary {
+            background: #e5e7eb;
+            color: #374151;
+        }
+        .btn-secondary:hover { background: #d1d5db; }
+        .btn-danger {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+        .btn-danger:hover { background: #fecaca; }
+
+        /* 互斥规则展示 */
+        .forbidden-pair {
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 4px solid;
+        }
+        .forbidden-pair.critical { border-left-color: #dc2626; }
+        .forbidden-pair.high { border-left-color: #ea580c; }
+        .forbidden-pair.medium { border-left-color: #ca8a04; }
+        .forbidden-pair.low { border-left-color: #2563eb; }
+        .forbidden-pair-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        .forbidden-pair-tech {
+            font-weight: 600;
+            color: #111827;
+        }
+        .forbidden-pair-reason {
+            color: #6b7280;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+        .forbidden-pair-cis {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .ci-tag {
+            background: white;
+            border: 1px solid #e5e7eb;
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #374151;
+        }
+
+        /* 折叠详情 */
+        .collapsible {
+            cursor: pointer;
+            user-select: none;
+        }
+        .collapsible::before {
+            content: "▶";
+            display: inline-block;
+            margin-right: 8px;
+            font-size: 10px;
+            transition: transform 0.2s;
+        }
+        .collapsible.active::before {
+            transform: rotate(90deg);
+        }
+        .collapsible-content {
+            display: none;
+            padding: 10px 0;
+        }
+        .collapsible-content.active { display: block; }
+
+        /* 警告/错误提示 */
+        .alert {
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .alert-error {
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #dc2626;
+        }
+        .alert-success {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            color: #16a34a;
+        }
+        .alert-warning {
+            background: #fffbeb;
+            border: 1px solid #fef3c7;
+            color: #ca8a04;
+        }
+
+        /* 模态框 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: white;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 800px;
+            max-height: 90vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .modal-header {
+            padding: 20px 25px;
+            border-bottom: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header h3 { margin: 0; }
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #9ca3af;
+        }
+        .modal-close:hover { color: #374151; }
+        .modal-body {
+            padding: 25px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .modal-footer {
+            padding: 15px 25px;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        /* 空状态 */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #9ca3af;
+        }
+        .empty-state .icon { font-size: 48px; margin-bottom: 15px; }
+
+        /* 滚动条 */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a1a1a1; }
+
+        /* 导入预览 */
+        .import-preview {
+            max-height: 400px;
+            overflow-y: auto;
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            font-family: monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .header-actions { display: none; }
+            .tabs { padding: 0 15px; overflow-x: auto; }
+            .tab { padding: 12px 15px; white-space: nowrap; }
+            .container { padding: 15px; }
+            .form-grid { grid-template-columns: 1fr; }
+        }
+
+        /* 打印样式 */
+        @media print {
+            .header, .tabs, .load-section, .header-actions, .btn, .add-form { display: none; }
+            .section-block { box-shadow: none; border: 1px solid #e5e7eb; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🗄️ 康复处方知识库管理</h1>
+        <div class="subtitle">查看、编辑和导出禁忌知识图谱规则</div>
+        <div class="header-actions">
+            <button class="header-btn" onclick="exportYAML()">📥 导出 YAML</button>
+            <button class="header-btn" onclick="document.getElementById('yamlFile').click()">📤 导入 YAML</button>
+            <input type="file" id="yamlFile" class="file-input" accept=".yaml,.yml" onchange="handleFileImport(event)">
+        </div>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" onclick="switchTab('overview')">📊 总览</div>
+        <div class="tab" onclick="switchTab('techniques')">🔧 康复技术</div>
+        <div class="tab" onclick="switchTab('contraindications')">⚠️ 禁忌证</div>
+        <div class="tab" onclick="switchTab('forbidden')">🚫 互斥规则</div>
+        <div class="tab" onclick="switchTab('parameters')">📏 参数边界</div>
+        <div class="tab" onclick="switchTab('timing')">⏱️ 时间窗口</div>
+        <div class="tab" onclick="switchTab('cross')">🔗 跨技术互斥</div>
+    </div>
+
+    <div class="container">
+        <!-- 加载区域 -->
+        <div class="load-section" id="loadSection">
+            <h3>📂 加载知识库文件</h3>
+            <div class="file-input-wrapper">
+                <label class="file-label" for="kbFile">选择知识库 YAML 文件</label>
+                <input type="file" id="kbFile" class="file-input" accept=".yaml,.yml" onchange="handleKBLoad(event)">
+                <span class="file-name" id="fileName">未选择文件</span>
+            </div>
+            <div class="load-hint">
+                💡 提示：知识库文件位于 <code>data/knowledge_base.yaml</code>，
+                也可通过上方导航栏的「导入 YAML」按钮加载
+            </div>
+        </div>
+
+        <!-- 总览 -->
+        <div class="kb-content" id="overview">
+            <div class="stats" id="stats"></div>
+            <div class="section-block">
+                <h3>📋 所有互斥规则 <span class="count" id="forbiddenCount">0</span></h3>
+                <div id="forbiddenOverview"></div>
+            </div>
+        </div>
+
+        <!-- 康复技术 -->
+        <div class="kb-content" id="techniques">
+            <div class="section-block">
+                <h3>
+                    🔧 康复技术词典
+                    <span class="count" id="techCount">0</span>
+                </h3>
+                <div class="add-form">
+                    <h4>➕ 添加新技术</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>技术ID</label>
+                            <input type="text" id="techId" placeholder="如: tech_016">
+                        </div>
+                        <div class="form-group">
+                            <label>标准名称</label>
+                            <input type="text" id="techCanonical" placeholder="如: 微波治疗">
+                        </div>
+                        <div class="form-group">
+                            <label>类别</label>
+                            <select id="techCategory">
+                                <option value="声光电磁">声光电磁</option>
+                                <option value="电刺激">电刺激</option>
+                                <option value="热疗">热疗</option>
+                                <option value="冷疗">冷疗</option>
+                                <option value="机械">机械</option>
+                                <option value="手法">手法</option>
+                                <option value="运动">运动</option>
+                                <option value="作业">作业</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label>别名（逗号分隔）</label>
+                        <input type="text" id="techAliases" placeholder="如: 微波, 微波理疗, MW">
+                    </div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="addTechnique()">添加技术</button>
+                    </div>
+                </div>
+                <div id="techniquesTable"></div>
+            </div>
+        </div>
+
+        <!-- 禁忌证 -->
+        <div class="kb-content" id="contraindications">
+            <div class="section-block">
+                <h3>
+                    ⚠️ 禁忌证词典
+                    <span class="count" id="ciCount">0</span>
+                </h3>
+                <div class="add-form">
+                    <h4>➕ 添加新禁忌证</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>禁忌证ID</label>
+                            <input type="text" id="ciId" placeholder="如: ci_016">
+                        </div>
+                        <div class="form-group">
+                            <label>名称</label>
+                            <input type="text" id="ciName" placeholder="如: 严重骨质疏松">
+                        </div>
+                        <div class="form-group">
+                            <label>严重程度</label>
+                            <select id="ciSeverity">
+                                <option value="critical">Critical - 致命</option>
+                                <option value="high">High - 高风险</option>
+                                <option value="medium">Medium - 中风险</option>
+                                <option value="low">Low - 低风险</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label>描述</label>
+                        <textarea id="ciDescription" placeholder="描述该禁忌证的具体含义"></textarea>
+                    </div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="addContraindication()">添加禁忌证</button>
+                    </div>
+                </div>
+                <div id="contraindicationsTable"></div>
+            </div>
+        </div>
+
+        <!-- 互斥规则 -->
+        <div class="kb-content" id="forbidden">
+            <div class="section-block">
+                <h3>
+                    🚫 技术 × 禁忌证 互斥规则
+                    <span class="count" id="forbiddenRuleCount">0</span>
+                </h3>
+                <div class="add-form">
+                    <h4>➕ 添加互斥规则</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>技术</label>
+                            <select id="forbiddenTech"><option value="">请选择技术</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label>严重程度</label>
+                            <select id="forbiddenSeverity">
+                                <option value="critical">Critical</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label>禁忌证（多选，按住Ctrl/Cmd多选）</label>
+                        <select id="forbiddenCIs" multiple style="min-height: 100px;"></select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label>原因说明</label>
+                        <textarea id="forbiddenReason" placeholder="说明该技术在此禁忌证下为何禁用"></textarea>
+                    </div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="addForbiddenPair()">添加规则</button>
+                    </div>
+                </div>
+                <div id="forbiddenPairsList"></div>
+            </div>
+        </div>
+
+        <!-- 参数边界 -->
+        <div class="kb-content" id="parameters">
+            <div class="section-block">
+                <h3>
+                    📏 参数边界规则
+                    <span class="count" id="paramCount">0</span>
+                </h3>
+                <div class="add-form">
+                    <h4>➕ 添加参数边界</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>技术</label>
+                            <select id="paramTech" onchange="updateParamFields()"><option value="">请选择技术</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label>参数名称</label>
+                            <input type="text" id="paramName" placeholder="如: 强度">
+                        </div>
+                        <div class="form-group">
+                            <label>单位</label>
+                            <input type="text" id="paramUnit" placeholder="如: bar">
+                        </div>
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>最小值</label>
+                            <input type="number" id="paramMin" step="any">
+                        </div>
+                        <div class="form-group">
+                            <label>最大值</label>
+                            <input type="number" id="paramMax" step="any">
+                        </div>
+                        <div class="form-group">
+                            <label>推荐最大值</label>
+                            <input type="number" id="paramRecMax" step="any">
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label>描述</label>
+                        <textarea id="paramDescription" placeholder="说明参数的安全范围"></textarea>
+                    </div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="addParameterBound()">添加参数边界</button>
+                    </div>
+                </div>
+                <div id="parameterBoundsTable"></div>
+            </div>
+        </div>
+
+        <!-- 时间窗口 -->
+        <div class="kb-content" id="timing">
+            <div class="section-block">
+                <h3>
+                    ⏱️ 时间窗口规则
+                    <span class="count" id="timingCount">0</span>
+                </h3>
+                <div class="add-form">
+                    <h4>➕ 添加时间窗口</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>禁忌证</label>
+                            <select id="timingCI"><option value="">请选择禁忌证</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label>窗口天数</label>
+                            <input type="number" id="timingDays" placeholder="如: 28">
+                        </div>
+                        <div class="form-group">
+                            <label>窗口小时数</label>
+                            <input type="number" id="timingHours" placeholder="如: 72">
+                        </div>
+                        <div class="form-group">
+                            <label>严重程度</label>
+                            <select id="timingSeverity">
+                                <option value="critical">Critical</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label>描述</label>
+                        <textarea id="timingDescription" placeholder="说明该时间窗口的含义"></textarea>
+                    </div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="addTimingWindow()">添加时间窗口</button>
+                    </div>
+                </div>
+                <div id="timingWindowsTable"></div>
+            </div>
+        </div>
+
+        <!-- 跨技术互斥 -->
+        <div class="kb-content" id="cross">
+            <div class="section-block">
+                <h3>
+                    🔗 跨技术互斥规则
+                    <span class="count" id="crossCount">0</span>
+                </h3>
+                <div class="add-form">
+                    <h4>➕ 添加跨技术互斥规则</h4>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>技术1</label>
+                            <select id="crossTech1"><option value="">请选择技术</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label>技术2</label>
+                            <select id="crossTech2"><option value="">请选择技术</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label>严重程度</label>
+                            <select id="crossSeverity">
+                                <option value="critical">Critical</option>
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label>条件说明</label>
+                        <input type="text" id="crossCondition" placeholder="如: 同一部位同时使用时禁止">
+                    </div>
+                    <div class="form-group" style="margin-bottom: 15px;">
+                        <label>原因说明</label>
+                        <textarea id="crossReason" placeholder="说明为何这两种技术不能同时使用"></textarea>
+                    </div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="addCrossForbiddenPair()">添加跨技术规则</button>
+                    </div>
+                </div>
+                <div id="crossForbiddenPairsList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：导入预览 -->
+    <div class="modal-overlay" id="importModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>📋 导入预览</h3>
+                <button class="modal-close" onclick="closeImportModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-warning">
+                    ⚠️ 导入将合并到现有数据，重复的ID将被覆盖
+                </div>
+                <div class="import-preview" id="importPreview"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeImportModal()">取消</button>
+                <button class="btn btn-primary" onclick="confirmImport()">确认导入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：校验结果 -->
+    <div class="modal-overlay" id="validateModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h3>✅ 校验结果</h3>
+                <button class="modal-close" onclick="closeValidateModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="validateResult"></div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeValidateModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 知识库数据
+        let kbData = null;
+        let pendingImportData = null;
+
+        // 切换标签页
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.kb-content').forEach(c => c.classList.remove('active'));
+
+            document.querySelector(`.tab[onclick="switchTab('${tabId}')"]`).classList.add('active');
+            document.getElementById(tabId).classList.add('active');
+        }
+
+        // 加载知识库文件
+        function handleKBLoad(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            document.getElementById('fileName').textContent = file.name;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    kbData = jsyaml.load(e.target.result);
+                    renderAll();
+                    document.getElementById('loadSection').innerHTML = `
+                        <div class="alert alert-success">
+                            ✅ 知识库加载成功：${file.name}
+                        </div>
+                    `;
+                } catch (err) {
+                    document.getElementById('loadSection').innerHTML = `
+                        <div class="alert alert-error">
+                            ❌ YAML 解析失败：${err.message}
+                        </div>
+                        <button class="btn btn-secondary" onclick="location.reload()">重新加载</button>
+                    `;
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // 处理导入
+        function handleFileImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    pendingImportData = jsyaml.load(e.target.result);
+                    document.getElementById('importPreview').textContent = JSON.stringify(pendingImportData, null, 2);
+                    document.getElementById('importModal').classList.add('active');
+                } catch (err) {
+                    alert('YAML 解析失败：' + err.message);
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function closeImportModal() {
+            document.getElementById('importModal').classList.remove('active');
+        }
+
+        function confirmImport() {
+            if (pendingImportData) {
+                kbData = mergeKnowledgeBase(kbData, pendingImportData);
+                renderAll();
+                closeImportModal();
+                alert('导入成功！');
+            }
+        }
+
+        // 合并知识库
+        function mergeKnowledgeBase(existing, incoming) {
+            if (!existing) return incoming;
+
+            const result = JSON.parse(JSON.stringify(existing)); // 深拷贝
+
+            // 合并 techniques
+            if (incoming.techniques) {
+                const existingIds = new Set(result.techniques.map(t => t.id));
+                incoming.techniques.forEach(t => {
+                    if (existingIds.has(t.id)) {
+                        const idx = result.techniques.findIndex(rt => rt.id === t.id);
+                        result.techniques[idx] = t;
+                    } else {
+                        result.techniques.push(t);
+                    }
+                });
+            }
+
+            // 合并 contraindications
+            if (incoming.contraindications) {
+                const existingIds = new Set(result.contraindications.map(c => c.id));
+                incoming.contraindications.forEach(c => {
+                    if (existingIds.has(c.id)) {
+                        const idx = result.contraindications.findIndex(rc => rc.id === c.id);
+                        result.contraindications[idx] = c;
+                    } else {
+                        result.contraindications.push(c);
+                    }
+                });
+            }
+
+            // 合并 forbidden_pairs
+            if (incoming.forbidden_pairs) {
+                const existingKeys = new Set(result.forbidden_pairs.map(f => f.technique_id));
+                incoming.forbidden_pairs.forEach(f => {
+                    if (existingKeys.has(f.technique_id)) {
+                        const idx = result.forbidden_pairs.findIndex(rf => rf.technique_id === f.technique_id);
+                        result.forbidden_pairs[idx] = f;
+                    } else {
+                        result.forbidden_pairs.push(f);
+                    }
+                });
+            }
+
+            // 合并 parameter_bounds
+            if (incoming.parameter_bounds) {
+                const existingTechs = new Set(result.parameter_bounds.map(p => p.technique_id));
+                incoming.parameter_bounds.forEach(p => {
+                    if (existingTechs.has(p.technique_id)) {
+                        const idx = result.parameter_bounds.findIndex(rp => rp.technique_id === p.technique_id);
+                        result.parameter_bounds[idx] = p;
+                    } else {
+                        result.parameter_bounds.push(p);
+                    }
+                });
+            }
+
+            // 合并 timing_windows
+            if (incoming.timing_windows) {
+                const existingCIs = new Set(result.timing_windows.map(t => t.contraindication_id));
+                incoming.timing_windows.forEach(t => {
+                    if (existingCIs.has(t.contraindication_id)) {
+                        const idx = result.timing_windows.findIndex(rt => rt.contraindication_id === t.contraindication_id);
+                        result.timing_windows[idx] = t;
+                    } else {
+                        result.timing_windows.push(t);
+                    }
+                });
+            }
+
+            // 合并 cross_forbidden_pairs
+            if (incoming.cross_forbidden_pairs) {
+                incoming.cross_forbidden_pairs.forEach(cfp => {
+                    const existing = result.cross_forbidden_pairs.find(
+                        ec => ec.techniques.sort().join(',') === cfp.techniques.sort().join(',')
+                    );
+                    if (existing) {
+                        Object.assign(existing, cfp);
+                    } else {
+                        result.cross_forbidden_pairs.push(cfp);
+                    }
+                });
+            }
+
+            return result;
+        }
+
+        // 渲染所有数据
+        function renderAll() {
+            if (!kbData) return;
+
+            renderStats();
+            renderTechniques();
+            renderContraindications();
+            renderForbiddenPairs();
+            renderParameterBounds();
+            renderTimingWindows();
+            renderCrossForbiddenPairs();
+            populateSelects();
+        }
+
+        // 渲染统计
+        function renderStats() {
+            const techs = kbData.techniques || [];
+            const cis = kbData.contraindications || [];
+            const fp = kbData.forbidden_pairs || [];
+            const pb = kbData.parameter_bounds || [];
+            const tw = kbData.timing_windows || [];
+            const cfp = kbData.cross_forbidden_pairs || [];
+
+            document.getElementById('stats').innerHTML = `
+                <div class="stat-card"><div class="value">${techs.length}</div><div class="label">康复技术</div></div>
+                <div class="stat-card"><div class="value">${cis.length}</div><div class="label">禁忌证</div></div>
+                <div class="stat-card"><div class="value">${fp.length}</div><div class="label">互斥规则</div></div>
+                <div class="stat-card"><div class="value">${pb.length}</div><div class="label">参数边界</div></div>
+                <div class="stat-card"><div class="value">${tw.length}</div><div class="label">时间窗口</div></div>
+                <div class="stat-card"><div class="value">${cfp.length}</div><div class="label">跨技术互斥</div></div>
+            `;
+
+            document.getElementById('forbiddenCount').textContent = fp.length;
+        }
+
+        // 渲染技术词典
+        function renderTechniques() {
+            const techs = kbData.techniques || [];
+            document.getElementById('techCount').textContent = techs.length;
+
+            if (techs.length === 0) {
+                document.getElementById('techniquesTable').innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🔧</div>
+                        <p>暂无康复技术定义</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = `<table class="data-table">
+                <thead><tr><th>ID</th><th>标准名称</th><th>别名</th><th>类别</th></tr></thead><tbody>`;
+            techs.forEach(t => {
+                html += `<tr>
+                    <td><code>${t.id}</code></td>
+                    <td>${t.canonical}</td>
+                    <td>${(t.aliases || []).map(a => `<span class="ci-tag">${a}</span>`).join(' ')}</td>
+                    <td>${t.category}</td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            document.getElementById('techniquesTable').innerHTML = html;
+        }
+
+        // 渲染禁忌证词典
+        function renderContraindications() {
+            const cis = kbData.contraindications || [];
+            document.getElementById('ciCount').textContent = cis.length;
+
+            if (cis.length === 0) {
+                document.getElementById('contraindicationsTable').innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">⚠️</div>
+                        <p>暂无禁忌证定义</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let html = `<table class="data-table">
+                <thead><tr><th>ID</th><th>名称</th><th>描述</th><th>严重程度</th></tr></thead><tbody>`;
+            cis.forEach(c => {
+                html += `<tr>
+                    <td><code>${c.id}</code></td>
+                    <td>${c.name}</td>
+                    <td>${c.description || '-'}</td>
+                    <td><span class="risk-tag ${c.severity}">${c.severity}</span></td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            document.getElementById('contraindicationsTable').innerHTML = html;
+        }
+
+        // 渲染互斥规则
+        function renderForbiddenPairs() {
+            const fp = kbData.forbidden_pairs || [];
+            const techs = kbData.techniques || [];
+            const cis = kbData.contraindications || [];
+
+            document.getElementById('forbiddenRuleCount').textContent = fp.length;
+
+            if (fp.length === 0) {
+                document.getElementById('forbiddenPairsList').innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🚫</div>
+                        <p>暂无互斥规则</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const techMap = {};
+            techs.forEach(t => techMap[t.id] = t.canonical);
+
+            const ciMap = {};
+            cis.forEach(c => ciMap[c.id] = c.name);
+
+            let html = '';
+            fp.forEach((pair, idx) => {
+                const techName = techMap[pair.technique_id] || pair.technique_id;
+                const cis2 = (pair.contraindication_ids || []).map(ci => ciMap[ci] || ci);
+                html += `
+                    <div class="forbidden-pair ${pair.severity}">
+                        <div class="forbidden-pair-header">
+                            <span class="forbidden-pair-tech">${techName}</span>
+                            <span class="risk-tag ${pair.severity}">${pair.severity}</span>
+                        </div>
+                        <div class="forbidden-pair-reason">${pair.reason || '无说明'}</div>
+                        <div class="forbidden-pair-cis">
+                            ${cis2.map(ci => `<span class="ci-tag">${ci}</span>`).join(' ')}
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById('forbiddenPairsList').innerHTML = html;
+
+            // 总览
+            let overviewHtml = '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 15px;">';
+            fp.slice(0, 6).forEach(pair => {
+                const techName = techMap[pair.technique_id] || pair.technique_id;
+                overviewHtml += `
+                    <div class="forbidden-pair ${pair.severity}">
+                        <div class="forbidden-pair-header">
+                            <span class="forbidden-pair-tech">${techName}</span>
+                            <span class="risk-tag ${pair.severity}">${pair.severity}</span>
+                        </div>
+                        <div class="forbidden-pair-reason">${pair.reason || '无说明'}</div>
+                    </div>
+                `;
+            });
+            overviewHtml += '</div>';
+            if (fp.length > 6) {
+                overviewHtml += `<p style="margin-top: 15px; color: #6b7280;">查看「互斥规则」标签页获取全部 ${fp.length} 条规则</p>`;
+            }
+            document.getElementById('forbiddenOverview').innerHTML = overviewHtml;
+        }
+
+        // 渲染参数边界
+        function renderParameterBounds() {
+            const pb = kbData.parameter_bounds || [];
+            const techs = kbData.techniques || [];
+
+            document.getElementById('paramCount').textContent = pb.length;
+
+            if (pb.length === 0) {
+                document.getElementById('parameterBoundsTable').innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📏</div>
+                        <p>暂无参数边界定义</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const techMap = {};
+            techs.forEach(t => techMap[t.id] = t.canonical);
+
+            let html = `<table class="data-table">
+                <thead><tr><th>技术</th><th>参数</th><th>单位</th><th>范围</th><th>推荐上限</th></tr></thead><tbody>`;
+            pb.forEach(bound => {
+                const techName = techMap[bound.technique_id] || bound.technique_id;
+                (bound.parameters || []).forEach(p => {
+                    html += `<tr>
+                        <td>${techName}</td>
+                        <td>${p.name}</td>
+                        <td>${p.unit}</td>
+                        <td>${p.min} ~ ${p.max}</td>
+                        <td>${p.recommended_max || '-'}</td>
+                    </tr>`;
+                });
+            });
+            html += '</tbody></table>';
+            document.getElementById('parameterBoundsTable').innerHTML = html;
+        }
+
+        // 渲染时间窗口
+        function renderTimingWindows() {
+            const tw = kbData.timing_windows || [];
+            const cis = kbData.contraindications || [];
+
+            document.getElementById('timingCount').textContent = tw.length;
+
+            if (tw.length === 0) {
+                document.getElementById('timingWindowsTable').innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">⏱️</div>
+                        <p>暂无时间窗口定义</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const ciMap = {};
+            cis.forEach(c => ciMap[c.id] = c.name);
+
+            let html = `<table class="data-table">
+                <thead><tr><th>禁忌证</th><th>窗口期</th><th>描述</th><th>严重程度</th></tr></thead><tbody>`;
+            tw.forEach(w => {
+                const ciName = ciMap[w.contraindication_id] || w.contraindication_id;
+                let windowStr = '';
+                if (w.window_days) windowStr += `${w.window_days}天`;
+                if (w.window_hours) windowStr += `${w.window_hours}小时`;
+                html += `<tr>
+                    <td>${ciName}</td>
+                    <td>${windowStr || '-'}</td>
+                    <td>${w.description || '-'}</td>
+                    <td><span class="risk-tag ${w.severity}">${w.severity}</span></td>
+                </tr>`;
+            });
+            html += '</tbody></table>';
+            document.getElementById('timingWindowsTable').innerHTML = html;
+        }
+
+        // 渲染跨技术互斥
+        function renderCrossForbiddenPairs() {
+            const cfp = kbData.cross_forbidden_pairs || [];
+            const techs = kbData.techniques || [];
+
+            document.getElementById('crossCount').textContent = cfp.length;
+
+            if (cfp.length === 0) {
+                document.getElementById('crossForbiddenPairsList').innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🔗</div>
+                        <p>暂无跨技术互斥规则</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const techMap = {};
+            techs.forEach(t => techMap[t.id] = t.canonical);
+
+            let html = '';
+            cfp.forEach(pair => {
+                const techNames = (pair.techniques || []).map(t => techMap[t] || t).join(' + ');
+                html += `
+                    <div class="forbidden-pair ${pair.severity}">
+                        <div class="forbidden-pair-header">
+                            <span class="forbidden-pair-tech">${techNames}</span>
+                            <span class="risk-tag ${pair.severity}">${pair.severity}</span>
+                        </div>
+                        <div class="forbidden-pair-reason">${pair.reason || '无说明'}</div>
+                        ${pair.condition ? `<div style="margin-top: 5px; font-size: 13px; color: #6b7280;">条件：${pair.condition}</div>` : ''}
+                    </div>
+                `;
+            });
+            document.getElementById('crossForbiddenPairsList').innerHTML = html;
+        }
+
+        // 填充下拉选择框
+        function populateSelects() {
+            const techs = kbData.techniques || [];
+            const cis = kbData.contraindications || [];
+
+            // 互斥规则选择
+            const forbiddenTechSelect = document.getElementById('forbiddenTech');
+            forbiddenTechSelect.innerHTML = '<option value="">请选择技术</option>';
+            techs.forEach(t => {
+                forbiddenTechSelect.innerHTML += `<option value="${t.id}">${t.canonical} (${t.id})</option>`;
+            });
+
+            const forbiddenCISelect = document.getElementById('forbiddenCIs');
+            forbiddenCISelect.innerHTML = '';
+            cis.forEach(c => {
+                forbiddenCISelect.innerHTML += `<option value="${c.id}">${c.name} (${c.id})</option>`;
+            });
+
+            // 参数边界选择
+            const paramTechSelect = document.getElementById('paramTech');
+            paramTechSelect.innerHTML = '<option value="">请选择技术</option>';
+            techs.forEach(t => {
+                paramTechSelect.innerHTML += `<option value="${t.id}">${t.canonical} (${t.id})</option>`;
+            });
+
+            // 时间窗口选择
+            const timingCISelect = document.getElementById('timingCI');
+            timingCISelect.innerHTML = '<option value="">请选择禁忌证</option>';
+            cis.forEach(c => {
+                timingCISelect.innerHTML += `<option value="${c.id}">${c.name} (${c.id})</option>`;
+            });
+
+            // 跨技术互斥选择
+            ['crossTech1', 'crossTech2'].forEach(id => {
+                const select = document.getElementById(id);
+                select.innerHTML = '<option value="">请选择技术</option>';
+                techs.forEach(t => {
+                    select.innerHTML += `<option value="${t.id}">${t.canonical} (${t.id})</option>`;
+                });
+            });
+        }
+
+        // 添加技术
+        function addTechnique() {
+            const id = document.getElementById('techId').value.trim();
+            const canonical = document.getElementById('techCanonical').value.trim();
+            const category = document.getElementById('techCategory').value;
+            const aliasesStr = document.getElementById('techAliases').value.trim();
+
+            if (!id || !canonical) {
+                alert('请填写技术ID和标准名称');
+                return;
+            }
+
+            const aliases = aliasesStr ? aliasesStr.split(',').map(a => a.trim()).filter(a => a) : [];
+
+            if (!kbData.techniques) kbData.techniques = [];
+
+            const existing = kbData.techniques.findIndex(t => t.id === id);
+            const tech = { id, canonical, aliases, category };
+
+            if (existing >= 0) {
+                kbData.techniques[existing] = tech;
+            } else {
+                kbData.techniques.push(tech);
+            }
+
+            // 清空表单
+            document.getElementById('techId').value = '';
+            document.getElementById('techCanonical').value = '';
+            document.getElementById('techAliases').value = '';
+
+            renderAll();
+        }
+
+        // 添加禁忌证
+        function addContraindication() {
+            const id = document.getElementById('ciId').value.trim();
+            const name = document.getElementById('ciName').value.trim();
+            const severity = document.getElementById('ciSeverity').value;
+            const description = document.getElementById('ciDescription').value.trim();
+
+            if (!id || !name) {
+                alert('请填写禁忌证ID和名称');
+                return;
+            }
+
+            if (!kbData.contraindications) kbData.contraindications = [];
+
+            const existing = kbData.contraindications.findIndex(c => c.id === id);
+            const ci = { id, name, severity, description };
+
+            if (existing >= 0) {
+                kbData.contraindications[existing] = ci;
+            } else {
+                kbData.contraindications.push(ci);
+            }
+
+            // 清空表单
+            document.getElementById('ciId').value = '';
+            document.getElementById('ciName').value = '';
+            document.getElementById('ciDescription').value = '';
+
+            renderAll();
+        }
+
+        // 添加互斥规则
+        function addForbiddenPair() {
+            const techniqueId = document.getElementById('forbiddenTech').value;
+            const severity = document.getElementById('forbiddenSeverity').value;
+            const reason = document.getElementById('forbiddenReason').value.trim();
+            const selectedCIs = Array.from(document.getElementById('forbiddenCIs').selectedOptions).map(o => o.value);
+
+            if (!techniqueId || selectedCIs.length === 0) {
+                alert('请选择技术和至少一个禁忌证');
+                return;
+            }
+
+            if (!kbData.forbidden_pairs) kbData.forbidden_pairs = [];
+
+            const existing = kbData.forbidden_pairs.findIndex(f => f.technique_id === techniqueId);
+            const pair = {
+                technique_id: techniqueId,
+                contraindication_ids: selectedCIs,
+                reason: reason,
+                severity: severity
+            };
+
+            if (existing >= 0) {
+                kbData.forbidden_pairs[existing] = pair;
+            } else {
+                kbData.forbidden_pairs.push(pair);
+            }
+
+            // 清空表单
+            document.getElementById('forbiddenTech').value = '';
+            document.getElementById('forbiddenReason').value = '';
+            document.getElementById('forbiddenCISelect').selectedIndex = -1;
+
+            renderAll();
+        }
+
+        // 添加参数边界
+        function addParameterBound() {
+            const techniqueId = document.getElementById('paramTech').value;
+            const paramName = document.getElementById('paramName').value.trim();
+            const paramUnit = document.getElementById('paramUnit').value.trim();
+            const paramMin = parseFloat(document.getElementById('paramMin').value);
+            const paramMax = parseFloat(document.getElementById('paramMax').value);
+            const paramRecMax = parseFloat(document.getElementById('paramRecMax').value) || undefined;
+            const description = document.getElementById('paramDescription').value.trim();
+
+            if (!techniqueId || !paramName || isNaN(paramMin) || isNaN(paramMax)) {
+                alert('请填写完整参数信息');
+                return;
+            }
+
+            if (!kbData.parameter_bounds) kbData.parameter_bounds = [];
+
+            const param = {
+                name: paramName,
+                unit: paramUnit,
+                min: paramMin,
+                max: paramMax,
+                recommended_max: paramRecMax,
+                description: description
+            };
+
+            const existingTech = kbData.parameter_bounds.findIndex(p => p.technique_id === techniqueId);
+
+            if (existingTech >= 0) {
+                const existingParamIdx = kbData.parameter_bounds[existingTech].parameters.findIndex(p => p.name === paramName);
+                if (existingParamIdx >= 0) {
+                    kbData.parameter_bounds[existingTech].parameters[existingParamIdx] = param;
+                } else {
+                    kbData.parameter_bounds[existingTech].parameters.push(param);
+                }
+            } else {
+                kbData.parameter_bounds.push({
+                    technique_id: techniqueId,
+                    parameters: [param]
+                });
+            }
+
+            // 清空表单
+            document.getElementById('paramTech').value = '';
+            document.getElementById('paramName').value = '';
+            document.getElementById('paramUnit').value = '';
+            document.getElementById('paramMin').value = '';
+            document.getElementById('paramMax').value = '';
+            document.getElementById('paramRecMax').value = '';
+            document.getElementById('paramDescription').value = '';
+
+            renderAll();
+        }
+
+        // 添加时间窗口
+        function addTimingWindow() {
+            const contraindicationId = document.getElementById('timingCI').value;
+            const windowDays = parseInt(document.getElementById('timingDays').value) || undefined;
+            const windowHours = parseInt(document.getElementById('timingHours').value) || undefined;
+            const severity = document.getElementById('timingSeverity').value;
+            const description = document.getElementById('timingDescription').value.trim();
+
+            if (!contraindicationId || (!windowDays && !windowHours)) {
+                alert('请选择禁忌证并填写窗口期');
+                return;
+            }
+
+            if (!kbData.timing_windows) kbData.timing_windows = [];
+
+            const existing = kbData.timing_windows.findIndex(t => t.contraindication_id === contraindicationId);
+            const timing = {
+                contraindication_id: contraindicationId,
+                description: description,
+                window_days: windowDays,
+                window_hours: windowHours,
+                severity: severity
+            };
+
+            if (existing >= 0) {
+                kbData.timing_windows[existing] = timing;
+            } else {
+                kbData.timing_windows.push(timing);
+            }
+
+            // 清空表单
+            document.getElementById('timingCI').value = '';
+            document.getElementById('timingDays').value = '';
+            document.getElementById('timingHours').value = '';
+            document.getElementById('timingDescription').value = '';
+
+            renderAll();
+        }
+
+        // 添加跨技术互斥
+        function addCrossForbiddenPair() {
+            const tech1 = document.getElementById('crossTech1').value;
+            const tech2 = document.getElementById('crossTech2').value;
+            const severity = document.getElementById('crossSeverity').value;
+            const condition = document.getElementById('crossCondition').value.trim();
+            const reason = document.getElementById('crossReason').value.trim();
+
+            if (!tech1 || !tech2) {
+                alert('请选择两种技术');
+                return;
+            }
+
+            if (tech1 === tech2) {
+                alert('请选择两种不同的技术');
+                return;
+            }
+
+            if (!kbData.cross_forbidden_pairs) kbData.cross_forbidden_pairs = [];
+
+            const techniques = [tech1, tech2].sort();
+            const existing = kbData.cross_forbidden_pairs.findIndex(
+                c => c.techniques.sort().join(',') === techniques.join(',')
+            );
+
+            const pair = {
+                techniques: techniques,
+                reason: reason,
+                severity: severity,
+                condition: condition
+            };
+
+            if (existing >= 0) {
+                kbData.cross_forbidden_pairs[existing] = pair;
+            } else {
+                kbData.cross_forbidden_pairs.push(pair);
+            }
+
+            // 清空表单
+            document.getElementById('crossTech1').value = '';
+            document.getElementById('crossTech2').value = '';
+            document.getElementById('crossCondition').value = '';
+            document.getElementById('crossReason').value = '';
+
+            renderAll();
+        }
+
+        // 导出YAML
+        function exportYAML() {
+            if (!kbData) {
+                alert('请先加载知识库文件');
+                return;
+            }
+
+            const yamlStr = jsyaml.dump(kbData, { allowUnicode: true, lineWidth: 120 });
+
+            const blob = new Blob([yamlStr], { type: 'text/yaml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'knowledge_base_modified.yaml';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        // 校验
+        function closeValidateModal() {
+            document.getElementById('validateModal').classList.remove('active');
+        }
+
+        // 页面加载完成
+        document.addEventListener('DOMContentLoaded', function() {
+            // 可以在这里自动加载默认知识库
+            // fetch('data/knowledge_base.yaml')
+            //     .then(r => r.text())
+            //     .then(yaml => {
+            //         kbData = jsyaml.load(yaml);
+            //         renderAll();
+            //     });
+        });
+    </script>
+</body>
+</html>
